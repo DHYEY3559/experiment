@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Fullscreen Video Once Per Visit</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      background: #000;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    video {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #000;
+    }
+
+    /* Fullscreen overlay: covers whole screen so any tap works */
+    #tapOverlay {
+      position: fixed;
+      inset: 0; /* top:0; right:0; bottom:0; left:0; */
+      display: flex;
+      align-items: flex-end; /* keep text at the bottom visually */
+      justify-content: center;
+      padding: 1rem;
+      text-align: center;
+      background: rgba(0,0,0,0.16); /* slight dim so the video is still visible */
+      color: #fff;
+      font-size: 1.05rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      cursor: pointer;
+      z-index: 2;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+      backdrop-filter: blur(4px);
+      box-sizing: border-box;
+    }
+
+    /* The small pill containing text so it doesn't stretch full width */
+    #tapOverlay .pill {
+      background: rgba(0,0,0,0.6);
+      padding: 0.6rem 1rem;
+      border-radius: 999px;
+      margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+      display: inline-block;
+    }
+
+    /* Hidden state */
+    #tapOverlay.hide {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    @media (max-width: 480px) {
+      #tapOverlay { font-size: 0.95rem; padding: 0.6rem; }
+      #tapOverlay .pill { padding: 0.5rem 0.9rem; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Fullscreen clickable overlay — covers whole screen, text stays at bottom -->
+  <div id="tapOverlay"><div class="pill">▶️ Tap anywhere to play video with sound</div></div>
+
+  <!-- Fullscreen video -->
+  <video id="introVideo" preload="auto" playsinline></video>
+
+  <script>
+    (function() {
+      const video = document.getElementById('introVideo');
+      const tapOverlay = document.getElementById('tapOverlay');
+
+      // 🎬 Set your video file here
+      video.src = "intro.mp4"; // <-- replace with your video filename or URL
+
+      // Start muted autoplay (most mobile/desktop browsers require muted to autoplay)
+      function tryAutoPlay() {
+        video.muted = true;
+        video.autoplay = true;
+        // We still show the overlay so user can enable sound by tapping anywhere.
+        video.play().catch(() => {
+          // autoplay blocked — overlay remains visible for user tap
+        });
+      }
+
+      tryAutoPlay();
+
+      // Any tap anywhere (overlay covers full screen)
+      tapOverlay.addEventListener('click', () => {
+        // hide overlay (so clicks pass to page afterwards)
+        tapOverlay.classList.add('hide');
+        // enable sound and ensure full volume
+        video.muted = false;
+        try { video.volume = 1.0; } catch(e){}
+        // if video was paused due to autoplay policy, try to play now
+        video.play().catch(() => {
+          // if still blocked, the user gesture (this click) should have allowed play
+          // nothing extra required
+        });
+      });
+
+      // Also allow a direct click on the video element (in case overlay is removed)
+      video.addEventListener('click', () => {
+        if (!tapOverlay.classList.contains('hide')) {
+          tapOverlay.classList.add('hide');
+          video.muted = false;
+          try { video.volume = 1.0; } catch(e){}
+        }
+      });
+
+      // When video ends, try to close the tab
+      video.addEventListener('ended', () => {
+        try { window.close(); } catch(e) {}
+        try { window.open('', '_self'); window.close(); } catch(e) {}
+
+        // Fallback if close blocked — show message
+        setTimeout(() => {
+          document.body.innerHTML = `
+            <h2 style="color:white;text-align:center;margin-top:50vh;">
+              Video finished.<br>You can close this tab now.
+            </h2>`;
+        }, 400);
+      });
+
+      // Optional: hide overlay automatically after user scroll/interaction on long pages
+      // (not necessary here but harmless)
+      ['scroll','keydown','pointerdown','touchstart'].forEach(evt => {
+        window.addEventListener(evt, () => {
+          if (!tapOverlay.classList.contains('hide')) {
+            // keep overlay until explicit click; don't auto-hide to avoid disabling the user's ability
+            // to enable sound — so this is left intentionally blank
+          }
+        }, {passive:true});
+      });
+    })();
+  </script>
+</body>
+</html>
